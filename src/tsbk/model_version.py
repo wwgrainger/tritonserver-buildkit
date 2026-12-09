@@ -48,6 +48,8 @@ class TritonModelVersion:
         self.flavor: str | None = None
         self.decoupled_transaction_policy: bool | None = None
         self.cache_bust: str | None = None
+        self.triton_version: str | None = None
+        self.triton_image: str | None = None
 
     def __str__(self):
         return f"TritonModelVersion(artifact_uri={self.artifact_uri}, python_model_file={self.python_model_file}, version={self.version})"
@@ -67,6 +69,8 @@ class TritonModelVersion:
         model_tests: list[TestCase],
         decoupled_transaction_policy: bool,
         cache_bust: str | None = None,
+        triton_version: str | None = None,
+        triton_image: str | None = None,
     ) -> None:
         """Initialize the model version with the given parameters."""
         self.name = name
@@ -76,6 +80,8 @@ class TritonModelVersion:
         self.flavor = flavor
         self.decoupled_transaction_policy = decoupled_transaction_policy
         self.cache_bust = cache_bust
+        self.triton_version = triton_version
+        self.triton_image = triton_image
         for test in model_tests:
             self.test_cases.append(deepcopy(test))
 
@@ -172,7 +178,9 @@ class TritonModelVersion:
                             precision=self.trt_compile.get("precision"),
                             workspace_size=self.trt_compile.get("workspace_size"),
                             extra_args=self.trt_compile.get("extra_args"),
-                            trt_image=self.trt_compile.get("trt_image"),
+                            trt_image=self.trt_compile.get("trt_image")
+                            or (f"nvcr.io/nvidia/tensorrt:{self.triton_version}-py3" if self.triton_version else None),
+                            triton_image=self.triton_image,
                             gpu_name=self.trt_compile.get("gpu_name"),
                             instance_family=self.trt_compile.get("instance_family"),
                             gpu_toleration_key=self.trt_compile.get("gpu_toleration_key"),

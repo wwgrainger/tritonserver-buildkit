@@ -55,6 +55,8 @@ python server.py --test --gpu-name a10g
 
 The `--gpu-name` value maps to a Karpenter node selector (`karpenter.k8s.aws/instance-gpu-name`) so the compilation job is scheduled on the correct hardware.
 
+By default the compiler image is `nvcr.io/nvidia/tensorrt:<Triton release>-py3`, using the release from the repository's `triton_image_tag`. Set `trt_image` for a model version to override it. Verify that overrides contain a TensorRT version compatible with the runtime; differing NVIDIA release tags trigger a warning but do not establish the actual library versions. The compiler image reference is part of the engine cache key, so existing engine caches are rebuilt after this change. Use a digest-pinned image reference to avoid reusing a cached engine after a mutable tag changes.
+
 ## Build Only
 
 ```bash
