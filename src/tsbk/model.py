@@ -149,6 +149,7 @@ class TritonModel:
         repo_path: Path,
         triton_version: str,
         cache_bust: str | None = None,
+        triton_image: str | None = None,
     ):
         click.secho(f"Initializing {name}")
         self.name = name
@@ -293,6 +294,8 @@ class TritonModel:
                 self.test_cases,
                 self.decoupled_transaction_policy,
                 self.cache_bust,
+                triton_version=self.triton_version,
+                triton_image=triton_image,
             )
             default_version = this_version + 1
 
@@ -311,6 +314,8 @@ class TritonModel:
                 self.test_cases,
                 self.decoupled_transaction_policy,
                 self.cache_bust,
+                triton_version=self.triton_version,
+                triton_image=triton_image,
             )
             self.versions.append(ensemble_version)
             self.ensemble_models = [

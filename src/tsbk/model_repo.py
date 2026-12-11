@@ -52,6 +52,7 @@ class TritonModelRepo:
                 repo_path=self.path,
                 triton_version=self.triton_version,
                 cache_bust=self.cache_bust,
+                triton_image=f"{self.triton_image}:{self.triton_image_tag}",
             )
 
         self._resolve_ensemble_models()
