@@ -51,7 +51,7 @@ class TritonModelVersion:
         self.flavor: str | None = None
         self.decoupled_transaction_policy: bool | None = None
         self.cache_bust: str | None = None
-        self.triton_image: str | None = None
+        self.trt_image_for_triton_version: str | None = None
 
     def __str__(self):
         return f"TritonModelVersion(artifact_uri={self.artifact_uri}, python_model_file={self.python_model_file}, version={self.version})"
@@ -71,7 +71,7 @@ class TritonModelVersion:
         model_tests: list[TestCase],
         decoupled_transaction_policy: bool,
         cache_bust: str | None = None,
-        triton_image: str | None = None,
+        triton_version: str | None = None,
     ) -> None:
         """Initialize the model version with the given parameters."""
         self.name = name
@@ -81,7 +81,7 @@ class TritonModelVersion:
         self.flavor = flavor
         self.decoupled_transaction_policy = decoupled_transaction_policy
         self.cache_bust = cache_bust
-        self.triton_image = triton_image
+        self.trt_image_for_triton_version = f"nvcr.io/nvidia/tensorrt:{triton_version}-py3" if triton_version else None
         for test in model_tests:
             self.test_cases.append(deepcopy(test))
 
@@ -125,24 +125,14 @@ class TritonModelVersion:
 
     def _resolve_trt_image(self) -> str:
         """Select the compiler image and report recognizable release differences."""
-        trt_image = self.trt_compile.get("trt_image")
-        if not trt_image and self.triton_image:
-            image_name = self.triton_image.rsplit("/", 1)[-1]
-            _, separator, tag = image_name.rpartition(":")
-            release = re.fullmatch(r"(\d+\.\d+)(?:-.*)?", tag) if separator else None
-            if not release:
-                raise ValueError(
-                    f"Cannot derive a Triton release from image {self.triton_image!r}; "
-                    "set trt_compile.trt_image explicitly."
-                )
-            trt_image = f"nvcr.io/nvidia/tensorrt:{release.group(1)}-py3"
-        trt_image = trt_image or DEFAULT_TRT_IMAGE
+        trt_image = self.trt_compile.get("trt_image") or self.trt_image_for_triton_version or DEFAULT_TRT_IMAGE
         click.secho(
-            f"TensorRT compilation images: runtime={self.triton_image or 'unknown'}, compiler={trt_image}", fg="blue"
+            f"TensorRT compilation: compiler for Triton release={self.trt_image_for_triton_version or 'unknown'}, "
+            f"selected compiler={trt_image}",
+            fg="blue",
         )
-        runtime_match = re.fullmatch(r"nvcr\.io/nvidia/tritonserver:(\d+\.\d+)-py3", self.triton_image or "")
         compiler_match = re.fullmatch(r"nvcr\.io/nvidia/tensorrt:(\d+\.\d+)-py3", trt_image)
-        if runtime_match and compiler_match and runtime_match.group(1) != compiler_match.group(1):
+        if self.trt_image_for_triton_version and compiler_match and self.trt_image_for_triton_version != trt_image:
             click.secho(
                 "Warning: Triton and TensorRT image releases differ; verify their TensorRT versions are compatible.",
                 fg="yellow",

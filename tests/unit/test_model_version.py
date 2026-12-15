@@ -63,7 +63,8 @@ def test_repo_version_selects_compiler_image(tmp_path, override, expected):
         repo = TritonModelRepo(
             name="repo",
             path=tmp_path / "repo",
-            triton_image_tag="25.08-py3",
+            triton_image="registry.example:5000/custom/triton",
+            triton_image_tag="25.08-custom",
             models={
                 "model": {
                     "backend": "onnxruntime",
@@ -81,36 +82,25 @@ def test_compiler_release_warning_is_reported_before_artifact_download(tmp_path,
         artifact_uri="s3://bucket/model.onnx",
         trt_compile={"enabled": True, "trt_image": "nvcr.io/nvidia/tensorrt:25.09-py3"},
     )
-    model_version.path = tmp_path / "model" / "1"
-    model_version.backend = "tensorrt"
-    model_version.triton_image = "nvcr.io/nvidia/tritonserver:25.08-py3"
+    with patch("tsbk.model_version.s3_path_exists", return_value=True):
+        model_version.init("model", tmp_path / "model" / "1", "tensorrt", None, None, [], False, triton_version="25.08")
     with patch("tsbk.model_version.download_s3_path", side_effect=RuntimeError("download stopped")):
         with pytest.raises(RuntimeError, match="download stopped"):
             model_version.build()
     output = capsys.readouterr().out
-    assert "runtime=nvcr.io/nvidia/tritonserver:25.08-py3" in output
-    assert "compiler=nvcr.io/nvidia/tensorrt:25.09-py3" in output
+    assert "compiler for Triton release=nvcr.io/nvidia/tensorrt:25.08-py3" in output
+    assert "selected compiler=nvcr.io/nvidia/tensorrt:25.09-py3" in output
     assert "releases differ" in output
 
 
 @pytest.mark.parametrize(
-    ("runtime_image", "expected"),
+    ("triton_version", "expected"),
     [
-        ("nvcr.io/nvidia/tritonserver:25.08-py3", "nvcr.io/nvidia/tensorrt:25.08-py3"),
-        ("registry.example:5000/custom/triton:25.08-custom", "nvcr.io/nvidia/tensorrt:25.08-py3"),
+        ("25.08", "nvcr.io/nvidia/tensorrt:25.08-py3"),
         (None, DEFAULT_TRT_IMAGE),
     ],
 )
-def test_derive_compiler_image_from_runtime(runtime_image, expected):
+def test_derive_compiler_image_from_triton_version(triton_version, expected, tmp_path):
     version = TritonModelVersion(trt_compile={"enabled": True})
-    version.triton_image = runtime_image
+    version.init("model", tmp_path / "1", None, "ensemble", None, [], False, triton_version=triton_version)
     assert version._resolve_trt_image() == expected
-
-
-def test_unknown_runtime_release_requires_explicit_compiler():
-    version = TritonModelVersion(trt_compile={"enabled": True})
-    version.triton_image = "registry.example:5000/custom/triton:latest"
-    with pytest.raises(ValueError, match="set trt_compile.trt_image explicitly"):
-        version._resolve_trt_image()
-    version.trt_compile["trt_image"] = "custom/compiler:latest"
-    assert version._resolve_trt_image() == "custom/compiler:latest"
