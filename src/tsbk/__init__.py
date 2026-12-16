@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-__version__ = "1.13.0-alpha.1+fix-match-tensor-rt-version"
+__version__ = "1.13.0-alpha.2"
 
 # env vars
 TSBK_DIR = Path(os.environ.get("TSBK_DIR", "./.tsbk"))

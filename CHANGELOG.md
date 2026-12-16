@@ -2,6 +2,14 @@
 
 <!-- version list -->
 
+## v1.13.0-alpha.2 (2026-12-16)
+
+### Bug Fixes
+
+- Adjust pre release naming
+  ([`6e49a39`](https://github.com/wwgrainger/tritonserver-buildkit/commit/6e49a399e86acd836810a14c84157ee4b40bf89e))
+
+
 ## v1.13.0-alpha.1+fix-match-tensor-rt-version (2026-12-16)
 
 ### Bug Fixes
