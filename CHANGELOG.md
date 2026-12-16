@@ -2,6 +2,25 @@
 
 <!-- version list -->
 
+## v1.13.0-alpha.1+fix-match-tensor-rt-version (2026-12-16)
+
+### Bug Fixes
+
+- Adjust for PR comments
+  ([`8fed7bd`](https://github.com/wwgrainger/tritonserver-buildkit/commit/8fed7bd9d4a2dafcde754f6a274ddc6008bfc8c9))
+
+### Features
+
+- Add initial logic of passing triton image and version:
+  ([`71714b2`](https://github.com/wwgrainger/tritonserver-buildkit/commit/71714b29c1c13a0d46184a4d8e458e26169f1e2e))
+
+- Add tests
+  ([`6ec03ca`](https://github.com/wwgrainger/tritonserver-buildkit/commit/6ec03caf5d49ecf6b30af944d185be361f7a2000))
+
+- Use triton version instead of image as parameter
+  ([`6915117`](https://github.com/wwgrainger/tritonserver-buildkit/commit/6915117222e2c538e4d699a90374653f16994736))
+
+
 ## v1.12.0 (2026-08-26)
 
 ### Bug Fixes
