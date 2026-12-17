@@ -71,17 +71,8 @@ runs:
         CFG="--config ${{ steps.determine-config.outputs.config-file }}"
 
 
-        if [ "${{ github.ref }}" = "refs/heads/main" ]; then
-          semantic-release $VERBOSE $CFG version
-        else
-          # remove slashes from branch name
-          clean_branch_name=$(echo "${{ github.ref_name }}" | sed 's/\//-/g')
-          # also swap any underscores for dashes
-          clean_branch_name=$(echo $clean_branch_name | sed 's/_/-/g')
-          # make lowercase
-          clean_branch_name=$(echo $clean_branch_name | tr '[:upper:]' '[:lower:]')
-          semantic-release $VERBOSE $CFG version --build-metadata $clean_branch_name
-        fi
+        # PyPI rejects local versions, including SemVer build metadata.
+        semantic-release $VERBOSE $CFG version
 
     - shell: bash
       name: Write Summary

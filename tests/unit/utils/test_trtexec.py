@@ -721,12 +721,15 @@ class TestBuildTrtEngineCaching:
         gpu_name=None,
         instance_family=None,
         cache_bust=None,
+        trt_image=DEFAULT_TRT_IMAGE,
     ):
         arch = _platform.machine()
         onnx_hash = hashlib.sha256(onnx_content).hexdigest()[:16]
         params_str = f"{precision or 'default'}-{workspace_size or 'default'}-{extra_args or ''}-{gpu_name or 'any'}-{instance_family or 'any'}-{arch}"
         cache_bust_material = b"" if not cache_bust else b"\x00cache_bust\x00" + cache_bust.encode()
-        params_hash = hashlib.sha256(params_str.encode() + cache_bust_material).hexdigest()[:8]
+        params_hash = hashlib.sha256(
+            params_str.encode() + b"\x00trt_image\x00" + trt_image.encode() + cache_bust_material
+        ).hexdigest()[:16]
         return f"{onnx_hash}-{params_hash}"
 
     def test_cache_hit_returns_immediately(self, tmp_path, monkeypatch):
@@ -744,6 +747,18 @@ class TestBuildTrtEngineCaching:
         result = build_trt_engine(onnx_file)
         assert result == cached_plan
         assert result.read_bytes() == b"cached plan"
+
+    def test_compiler_images_select_different_engines(self, tmp_path, monkeypatch):
+        monkeypatch.setattr("tsbk.utils.trtexec.TSBK_DIR", tmp_path)
+        onnx_file = tmp_path / "model.onnx"
+        onnx_file.write_bytes(b"model")
+        images = ["nvcr.io/nvidia/tensorrt:25.08-py3", "nvcr.io/nvidia/tensorrt:26.03-py3"]
+        with patch("tsbk.utils.trtexec._can_compile_docker", return_value=(True, "")), patch(
+            "tsbk.utils.trtexec._compile_docker"
+        ) as compile_docker:
+            paths = [build_trt_engine(onnx_file, trt_image=image, preferred_methods=["docker"]) for image in images]
+        assert paths[0] != paths[1]
+        assert [c.kwargs["trt_image"] for c in compile_docker.call_args_list] == images
 
     def test_cache_hit_with_precision(self, tmp_path, monkeypatch):
         monkeypatch.setattr("tsbk.utils.trtexec.TSBK_DIR", tmp_path)

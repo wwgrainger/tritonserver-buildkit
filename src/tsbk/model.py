@@ -293,6 +293,7 @@ class TritonModel:
                 self.test_cases,
                 self.decoupled_transaction_policy,
                 self.cache_bust,
+                triton_version=self.triton_version,
             )
             default_version = this_version + 1
 
@@ -311,6 +312,7 @@ class TritonModel:
                 self.test_cases,
                 self.decoupled_transaction_policy,
                 self.cache_bust,
+                triton_version=self.triton_version,
             )
             self.versions.append(ensemble_version)
             self.ensemble_models = [

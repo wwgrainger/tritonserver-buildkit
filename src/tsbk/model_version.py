@@ -1,3 +1,4 @@
+import re
 import shutil
 from copy import deepcopy
 from functools import partial
@@ -5,12 +6,14 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
 
+import click
+
 from tsbk.test_case import TestCase
 from tsbk.testing import TritonModelVersionTestPlan
 from tsbk.utils import link_or_copy
 from tsbk.utils.dbx import download_mlflow_model, get_input_example_from_model
 from tsbk.utils.s3 import download_s3_path, s3_path_exists
-from tsbk.utils.trtexec import _find_onnx_file, build_trt_engine
+from tsbk.utils.trtexec import DEFAULT_TRT_IMAGE, _find_onnx_file, build_trt_engine
 
 
 class TritonModelVersion:
@@ -48,6 +51,7 @@ class TritonModelVersion:
         self.flavor: str | None = None
         self.decoupled_transaction_policy: bool | None = None
         self.cache_bust: str | None = None
+        self.trt_image_for_triton_version: str | None = None
 
     def __str__(self):
         return f"TritonModelVersion(artifact_uri={self.artifact_uri}, python_model_file={self.python_model_file}, version={self.version})"
@@ -67,6 +71,7 @@ class TritonModelVersion:
         model_tests: list[TestCase],
         decoupled_transaction_policy: bool,
         cache_bust: str | None = None,
+        triton_version: str | None = None,
     ) -> None:
         """Initialize the model version with the given parameters."""
         self.name = name
@@ -76,6 +81,7 @@ class TritonModelVersion:
         self.flavor = flavor
         self.decoupled_transaction_policy = decoupled_transaction_policy
         self.cache_bust = cache_bust
+        self.trt_image_for_triton_version = f"nvcr.io/nvidia/tensorrt:{triton_version}-py3" if triton_version else None
         for test in model_tests:
             self.test_cases.append(deepcopy(test))
 
@@ -117,6 +123,22 @@ class TritonModelVersion:
             if uri.scheme == "s3" and not s3_path_exists(self.artifact_uri):
                 raise ValueError(f"artifact_uri {self.artifact_uri} does not exist")
 
+    def _resolve_trt_image(self) -> str:
+        """Select the compiler image and report recognizable release differences."""
+        trt_image = self.trt_compile.get("trt_image") or self.trt_image_for_triton_version or DEFAULT_TRT_IMAGE
+        click.secho(
+            f"TensorRT compilation: compiler for Triton release={self.trt_image_for_triton_version or 'unknown'}, "
+            f"selected compiler={trt_image}",
+            fg="blue",
+        )
+        compiler_match = re.fullmatch(r"nvcr\.io/nvidia/tensorrt:(\d+\.\d+)-py3", trt_image)
+        if self.trt_image_for_triton_version and compiler_match and self.trt_image_for_triton_version != trt_image:
+            click.secho(
+                "Warning: Triton and TensorRT image releases differ; verify their TensorRT versions are compatible.",
+                fg="yellow",
+            )
+        return trt_image
+
     def build(self) -> None:
         """Takes a configuration block defining a specific model version and handles the copying and organization of model assets in the version directory in a Triton-compatible format."""
         self.path.mkdir(parents=True)
@@ -157,6 +179,7 @@ class TritonModelVersion:
 
                 case "tensorrt":
                     if self.trt_compile and self.trt_compile.get("enabled"):
+                        trt_image = self._resolve_trt_image()
                         # Get the ONNX model from cache (no copy into version dir)
                         if source == "mlflow":
                             cached_model = copy_func()
@@ -172,7 +195,7 @@ class TritonModelVersion:
                             precision=self.trt_compile.get("precision"),
                             workspace_size=self.trt_compile.get("workspace_size"),
                             extra_args=self.trt_compile.get("extra_args"),
-                            trt_image=self.trt_compile.get("trt_image"),
+                            trt_image=trt_image,
                             gpu_name=self.trt_compile.get("gpu_name"),
                             instance_family=self.trt_compile.get("instance_family"),
                             gpu_toleration_key=self.trt_compile.get("gpu_toleration_key"),

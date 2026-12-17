@@ -57,7 +57,9 @@ def build_trt_engine(
     # Build cache key from ONNX content hash + compile params
     onnx_hash = hashlib.sha256(onnx_path.read_bytes()).hexdigest()[:16]
     params_str = f"{precision or 'default'}-{workspace_size or 'default'}-{extra_args or ''}-{gpu_name or 'any'}-{instance_family or 'any'}-{arch}"
-    params_hash = hashlib.sha256(params_str.encode() + cache_bust_key_material(cache_bust)).hexdigest()[:8]
+    params_hash = hashlib.sha256(
+        params_str.encode() + b"\x00trt_image\x00" + trt_image.encode() + cache_bust_key_material(cache_bust)
+    ).hexdigest()[:16]
     cache_key = f"{onnx_hash}-{params_hash}"
 
     output_dir = TSBK_DIR.joinpath("trt_engines")
