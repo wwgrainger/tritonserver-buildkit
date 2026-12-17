@@ -77,6 +77,12 @@ def parse_section_body(body: str):
             elif value[0] == "[":
                 matching_idx = find_matching_brace(value, s_index=0, l_char="[", r_char="]")
                 value, text = value[0 : matching_idx + 1], value[matching_idx + 1 :]
+            elif value[0] == '"':
+                # a quoted string can hold ':', spaces or commas, so it ends at its closing quote
+                match = re.match(r'"(?:[^"\\]|\\.)*"', value)
+                if match is None:
+                    raise ValueError(f"There is no closing quote in the text: {value}")
+                value, text = match.group(0), value[match.end() :].strip("\n\t ,")
             elif ":" in value:
                 value, text = value.split(None, maxsplit=1)
             else:

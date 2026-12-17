@@ -1,3 +1,5 @@
+import pytest
+
 from tsbk.utils.pbtxt import (
     find_matching_brace,
     parse_pbtxt,
@@ -52,6 +54,55 @@ def test_parse_section_body():
         "input_map": {"key": "a", "value": "a"},
         "output_map": {"key": "b", "value": "b"},
     }
+
+
+def test_parse_section_body_quoted_strings():
+    # a quoted value that contains ':' and is the last field in a block
+    assert parse_section_body('{ string_value: "models:/my-model/3" }') == {"string_value": "models:/my-model/3"}
+    assert parse_section_body('{ key: "MODEL_URI" value: { string_value: "s3://bucket/model" } }') == {
+        "key": "MODEL_URI",
+        "value": {"string_value": "s3://bucket/model"},
+    }
+
+    # a comma after a quoted value, as written in the Triton python backend docs
+    assert parse_section_body(
+        '{\n  key: "EXECUTION_ENV_PATH",\n  value: {string_value: "$$TRITON_MODEL_DIRECTORY/env.tar.gz"}\n}'
+    ) == {
+        "key": "EXECUTION_ENV_PATH",
+        "value": {"string_value": "$$TRITON_MODEL_DIRECTORY/env.tar.gz"},
+    }
+
+    # a quoted value that contains spaces
+    assert parse_section_body('{ key: "my key" value: { string_value: "a b" } }') == {
+        "key": "my key",
+        "value": {"string_value": "a b"},
+    }
+
+    # a comma inside a quoted value and a comma after it
+    assert parse_section_body('{ key: "a, b", value: { string_value: "ok" } }') == {
+        "key": "a, b",
+        "value": {"string_value": "ok"},
+    }
+
+    # an escaped quote does not end the string, so the next field is still parsed
+    result = parse_section_body('{ key: "say \\"hi\\"" value: { string_value: "ok" } }')
+    assert list(result) == ["key", "value"]
+    assert result["value"] == {"string_value": "ok"}
+
+    config = parse_pbtxt(
+        content='backend: "python"\nparameters: { key: "MODEL_URI" value: { string_value: "runs:/abc/model" } }\n'
+        "max_batch_size: 8\n"
+    )
+    assert config == {
+        "backend": "python",
+        "parameters": {"key": "MODEL_URI", "value": {"string_value": "runs:/abc/model"}},
+        "max_batch_size": 8,
+    }
+
+
+def test_parse_section_body_unclosed_quote():
+    with pytest.raises(ValueError, match="no closing quote"):
+        parse_section_body('{ key: "abc value: 1 }')
 
 
 def test_parse_section():
