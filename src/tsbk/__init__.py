@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-__version__ = "1.13.0-alpha.2"
+__version__ = "1.13.0"
 
 # env vars
 TSBK_DIR = Path(os.environ.get("TSBK_DIR", "./.tsbk"))
